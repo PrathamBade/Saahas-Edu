@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import Navbar from "../components/common/Navbar";
 import useBehaviourAi from "../hooks/useBehaviourAi";
 import BehaviourInsightPanel from "../components/mentalheath/BehaviourInsightPanel";
+import { aiAPI } from "../services/api";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
   faRainbow,
@@ -14,29 +15,7 @@ import {
   faBrain
 } from "@fortawesome/free-solid-svg-icons";
 
-/* ================================================================
-   IMPORTANT:
-   Add this to your .env file
-
-   VITE_GROQ_API_KEY=your_key_here
-================================================================ */
-
-const GROQ_API_KEY = import.meta.env.VITE_GROQ_API_KEY;
-const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
-
-const SYSTEM_PROMPT = `You are a warm, empathetic mental health journal companion called "Aura" for a safe private journaling app used in India.
-
-Your personality:
-- Caring, gentle, non-judgmental
-- Culturally aware of Indian context
-- Concise: 2-4 sentences unless more needed
-- Always validate feelings first
-- Ask ONE thoughtful follow-up question
-- Never diagnose
-- If distress detected, gently suggest speaking to someone trusted
-
-Crisis protocol: If user mentions suicide/self-harm — share:
-Kiran Mental Health Helpline 1800-599-0019 (free, 24/7, multilingual).`;
+// AI requests are proxied through /api/ai/chat using the backend GEMINI_API_KEY.
 
 export default function JournalPage() {
 
@@ -253,38 +232,22 @@ export default function JournalPage() {
     return words.some(k => text.toLowerCase().includes(k));
   }
 
-  async function sendToGroq(userText, history) {
-
+  async function sendToAI(userText, history) {
     const formattedMessages = [
-      { role: "system", content: SYSTEM_PROMPT },
       ...history.slice(1).map(msg => ({
-        role: msg.role,
+        role: msg.role === "assistant" ? "assistant" : "user",
         content: msg.text
       })),
       { role: "user", content: userText }
     ];
 
-    const response = await fetch(GROQ_URL, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "Authorization": `Bearer ${GROQ_API_KEY}`
-      },
-      body: JSON.stringify({
-        model: "llama-3.3-70b-versatile",
-        messages: formattedMessages,
-        temperature: 0.7
-      })
+    const data = await aiAPI.chat({
+      mode: "journal",
+      messages: formattedMessages,
+      temperature: 0.7,
     });
 
-    if (!response.ok) {
-      const err = await response.json();
-      console.error("Groq error:", err);
-      throw new Error("Connection failed");
-    }
-
-    const data = await response.json();
-    return data.choices[0].message.content;
+    return data.reply;
   }
 
   async function handleSend() {
@@ -314,7 +277,7 @@ export default function JournalPage() {
     setLoading(true);
 
     try {
-      const reply = await sendToGroq(text, updated);
+      const reply = await sendToAI(text, messages);
       setMessages(prev => [...prev, { role: "assistant", text: reply }]);
       speak(reply);
     } catch {
@@ -346,7 +309,7 @@ export default function JournalPage() {
               <FontAwesomeIcon icon={faSpa} />
               <div>
                 <p className="font-black text-sm">Aura</p>
-                <p className="text-xs text-gray-400">AI Companion · Groq (LLaMA 3)</p>
+                <p className="text-xs text-gray-400">AI Companion · Gemini</p>
               </div>
             </div>
 

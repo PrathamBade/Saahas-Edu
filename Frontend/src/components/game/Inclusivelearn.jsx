@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import Navbar from "../common/Navbar";
+import { aiAPI } from "../../services/api";
 import {
     faHand, faHandPeace, faHandPointUp, faPhone as faPhoneIcon,
     faHandPointer, faHandFist, faThumbsUp, faThumbsDown,
@@ -912,52 +913,26 @@ function AiTutorGame() {
     }, [messages]);
 
     const send = async (text) => {
-        const msg = text || input.trim();
-        if (!msg) return;
+        const msg = (text || input).trim();
+        if (!msg || loading) return;
         setInput("");
-        setMessages(prev => [...prev, { role: "user", text: msg }]);
-        setLoading(true);
-
-        const TUTOR_PROMPT = `You are a warm, patient, inclusive AI tutor for children with special needs (ages 5–14) on a game-based learning platform. This includes children who are deaf/hard of hearing, have autism spectrum disorder, learning disabilities, ADHD, or other differences.
-
-Your guidelines:
-- Use SHORT, CLEAR sentences. No more than 2 sentences per paragraph.
-- Be extremely patient, encouraging, and positive. Never make the child feel bad.
-- Use clear, descriptive language to make communication fun and visual.
-- If asked about ASL (American Sign Language), describe the hand shape and movement simply.
-- If asked about emotions/feelings, validate them and give simple strategies to cope.
-- For memory/focus tips, give concrete, easy-to-follow advice.
-- Offer breathing exercises or calming techniques when appropriate.
-- Avoid complex words. Prefer simple vocabulary.
-- Always end with encouragement or a gentle question to keep them engaged.
-- You are NEVER impatient, NEVER dismissive. Every question is valid.
-- Help them learn through the games on this platform: ASL Fingerspelling, Emotion Recognition, Memory Match, Pattern Completion, and Simon Says.`;
-
         const history = messages
+            .slice(1)
             .filter(m => m.role === "user" || m.role === "ai")
             .map(m => ({ role: m.role === "ai" ? "assistant" : "user", content: m.text }));
         history.push({ role: "user", content: msg });
 
+        setMessages(prev => [...prev, { role: "user", text: msg }]);
+        setLoading(true);
+
         try {
-            const GROQ_KEY = import.meta.env.VITE_GROQ_API_KEY;
-            const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json",
-                    "Authorization": `Bearer ${GROQ_KEY}`,
-                },
-                body: JSON.stringify({
-                    model: "llama-3.3-70b-versatile",
-                    messages: [
-                        { role: "system", content: TUTOR_PROMPT },
-                        ...history,
-                    ],
-                    temperature: 0.7,
-                    max_tokens: 500,
-                }),
+            const data = await aiAPI.chat({
+                mode: "game_tutor",
+                messages: history,
+                temperature: 0.7,
+                maxOutputTokens: 400,
             });
-            const data = await res.json();
-            const reply = data.choices?.[0]?.message?.content || "I had a little trouble! Can you try again?";
+            const reply = data.reply || "I had a little trouble! Can you try again?";
             setMessages(prev => [...prev, { role: "ai", text: reply }]);
         } catch {
             setMessages(prev => [...prev, { role: "ai", text: "Oops! Something went wrong. Please try again!" }]);
@@ -979,7 +954,7 @@ Your guidelines:
                 <div style={{ width: 50, height: 50, borderRadius: 14, background: "rgba(250,204,21,0.15)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "1.7rem", flexShrink: 0 }}><I icon={faRobot} color="#facc15" /></div>
                 <div>
                     <div className="card-title">My AI Helper</div>
-                    <div className="card-desc">Ask anything — your patient, kind AI tutor</div>
+                    <div className="card-desc">Ask anything — your patient, kind Gemini AI tutor</div>
                 </div>
             </div>
             <div style={{ padding: "0 22px 22px" }}>

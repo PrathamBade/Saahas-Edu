@@ -18,6 +18,7 @@ import courseRoutes from "./routes/courseRoutes.js";
 import studentRoutes from "./routes/students.js";
 import moodRoutes from "./routes/moodRoutes.js";
 import dashboardRoutes from "./routes/dashboardRoutes.js";
+import aiRoutes from "./routes/aiRoutes.js";
 
 dotenv.config();
 
@@ -38,6 +39,7 @@ app.use("/api/tests", testRoutes);
 app.use("/api/students", studentRoutes);
 app.use("/api/mood", moodRoutes);
 app.use("/api/dashboard", dashboardRoutes);
+app.use("/api/ai", aiRoutes);
 app.get('/api/health', (req, res) => res.json({ status: 'ok' }));
 // Connect to MongoDB
 mongoose.connect(process.env.MONGO_URI)

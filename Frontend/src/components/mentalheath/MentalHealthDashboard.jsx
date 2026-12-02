@@ -6,7 +6,7 @@ import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import useBehaviourAi from "../../hooks/useBehaviourAi";
 import { useAuth } from "../../context/AuthContext";
-import { moodAPI, dashboardAPI } from "../../services/api";
+import { moodAPI, dashboardAPI, aiAPI } from "../../services/api";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
   faFaceSmileBeam, faFaceSmile, faFaceMeh, faFaceFrown, faFaceSadTear,
@@ -17,6 +17,7 @@ import {
 
 import BehaviourInsightPanel from "./BehaviourInsightPanel";
 import BreathingExercise from "./BreathingExercise";
+import MentalHealthAiAssistant from "./MentalHealthAiAssistant";
 
 import "./MentalHealthDashboard.css";
 
@@ -58,6 +59,7 @@ export default function MentalHealthDashboard() {
   const [moodSubmitted, setMoodSubmitted] = useState(false);
   const [, setStreak] = useState(0);
   const [moodLoading, setMoodLoading] = useState(false);
+  const [moodAiNote, setMoodAiNote] = useState("");
 
   /* Quotes */
   const [quoteIdx, setQuoteIdx] = useState(0);
@@ -80,9 +82,11 @@ export default function MentalHealthDashboard() {
   const handleMoodSubmit = async () => {
     if (!selectedMood) return;
     setMoodLoading(true);
+    setMoodAiNote("");
     const moodObj = MOODS.find(m => m.value === selectedMood);
+    const moodLabel = moodObj?.label || "Okay";
     try {
-      await moodAPI.log({ mood: selectedMood, label: moodObj?.label || "Okay" });
+      await moodAPI.log({ mood: selectedMood, label: moodLabel });
       setMoodSubmitted(true);
       // Refresh streak
       dashboardAPI.getStats()
@@ -95,6 +99,25 @@ export default function MentalHealthDashboard() {
     } finally {
       setMoodLoading(false);
     }
+
+    aiAPI.chat({
+      mode: "mental_health",
+      messages: [
+        {
+          role: "user",
+          content: `I just logged my mood today as "${moodLabel}". Share one short, warm 2-sentence encouraging note and one tiny self-care idea.`,
+        },
+      ],
+      context: {
+        moodLabel,
+        detectedConditions: detectedConditions.map((c) => c.key),
+      },
+      maxOutputTokens: 160,
+    })
+      .then((res) => {
+        if (res?.reply) setMoodAiNote(res.reply);
+      })
+      .catch(() => { });
   };
 
   /* AI DETECTION SUMMARY */
@@ -222,10 +245,15 @@ export default function MentalHealthDashboard() {
 
           {moodSubmitted && (
 
-            <div className="mt-4 text-center text-green-400 font-bold text-sm">
-
-              <FontAwesomeIcon icon={faCircleCheck} className="mr-1" /> Mood logged! Keep it up <FontAwesomeIcon icon={faDumbbell} className="ml-1" />
-
+            <div className="mt-4 text-center space-y-2">
+              <div className="text-green-400 font-bold text-sm">
+                <FontAwesomeIcon icon={faCircleCheck} className="mr-1" /> Mood logged! Keep it up <FontAwesomeIcon icon={faDumbbell} className="ml-1" />
+              </div>
+              {moodAiNote && (
+                <p className="text-xs text-purple-200/90 bg-purple-500/10 border border-purple-400/20 rounded-xl px-4 py-2.5 leading-relaxed">
+                  {moodAiNote}
+                </p>
+              )}
             </div>
           )}
 
@@ -261,6 +289,13 @@ export default function MentalHealthDashboard() {
         </div>
 
       </div>
+
+      {/* AI MENTAL HEALTH & AWARENESS COMPANION */}
+
+      <MentalHealthAiAssistant
+        moodLabel={MOODS.find((m) => m.value === selectedMood)?.label}
+        detectedConditions={detectedConditions.map((c) => c.key)}
+      />
 
       {/* DETECTION SUMMARY */}
 

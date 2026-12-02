@@ -102,3 +102,11 @@ export const moodAPI = {
 export const dashboardAPI = {
   getStats: () => request('/dashboard/stats'),
 };
+
+export const aiAPI = {
+  chat: (payload) =>
+    request('/ai/chat', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+};
