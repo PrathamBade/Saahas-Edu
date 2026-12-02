@@ -6,6 +6,7 @@
     "frontend": "cd Frontend && npm run dev",
     "backend": "cd backend && node server.js",
     "dev": "concurrently \"npm run backend\" \"npm run frontend\"",
+    "build": "npm --prefix Frontend run build",
     "install:all": "cd Frontend && npm install && cd ../backend && npm install"
   },
   "devDependencies": {
